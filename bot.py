@@ -9,8 +9,9 @@ from telegram.ext import (
 )
 from telegram.request import HTTPXRequest
 
+import claude_chat
 import db
-from config import BOT_TOKEN, SUMMARY_HOUR, TG_PROXY_URL, TIMEZONE
+from config import BOT_TOKEN, CHAT_ID, SUMMARY_HOUR, TG_PROXY_URL, TIMEZONE
 from handlers import cmd_pause, cmd_rules, cmd_stats, cmd_timezone, cmd_top, on_video_note
 from scheduler import post_daily_summary, post_motivational_quote
 
@@ -67,6 +68,19 @@ def main() -> None:
     app.add_handler(CommandHandler("rules", cmd_rules))
     app.add_handler(CommandHandler("timezone", cmd_timezone))
     app.add_handler(CommandHandler("pause", cmd_pause))
+    # Отдельная группа: этот хендлер видит каждое текстовое сообщение
+    # (копит контекст для Claude) и не конкурирует с командами и кружками.
+    # block=False — ответ Claude идёт десятки секунд и не должен держать
+    # очередь апдейтов.
+    app.add_handler(
+        MessageHandler(
+            filters.Chat(CHAT_ID) & (filters.TEXT | filters.CAPTION) & ~filters.COMMAND,
+            claude_chat.on_chat_text,
+            block=False,
+        ),
+        group=1,
+    )
+    log.info("claude in chat: %s", "on" if claude_chat.ENABLED else "off (no ANTHROPIC_API_KEY)")
 
     app.job_queue.run_daily(
         _daily_job,

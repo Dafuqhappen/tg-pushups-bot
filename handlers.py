@@ -289,7 +289,7 @@ async def cmd_timezone(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
     await msg.reply_text("\n".join(lines))
 
 
-def _pause_days_used(user_id: int, year: int) -> int:
+def pause_days_used(user_id: int, year: int) -> int:
     """Сколько дней пауз пришлось на указанный календарный год."""
     used = 0
     for r in db.pauses_for_user(user_id):
@@ -363,7 +363,7 @@ async def cmd_pause(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     user = msg.from_user
     today = current_local_day(timezones.timezone_for(user.id))
     args = context.args or []
-    used = _pause_days_used(user.id, today.year)
+    used = pause_days_used(user.id, today.year)
     left = PAUSE_BUDGET_DAYS - used
     active = _active_pause(user.id, today)
 
@@ -403,7 +403,7 @@ async def cmd_pause(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         spent = (today - start).days + 1
         await msg.reply_text(
             f"🤕 пауза закрыта сегодня, потрачено {spent} дн.\n"
-            f"бюджет на {today.year}: осталось {PAUSE_BUDGET_DAYS - _pause_days_used(user.id, today.year)} дн.\n"
+            f"бюджет на {today.year}: осталось {PAUSE_BUDGET_DAYS - pause_days_used(user.id, today.year)} дн.\n"
             "с завтрашнего дня серия снова считается как обычно"
         )
         return

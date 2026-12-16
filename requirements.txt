@@ -2,3 +2,4 @@ python-telegram-bot[job-queue]==22.8
 APScheduler==3.10.4
 python-dotenv==1.0.1
 telethon==1.36.0
+anthropic==2.21.0

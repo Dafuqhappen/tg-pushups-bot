@@ -1,6 +1,6 @@
 import sqlite3
 from contextlib import contextmanager
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 from config import DB_PATH, SEASON_START
@@ -58,6 +58,15 @@ CREATE TABLE IF NOT EXISTS streak_pauses (
     reason  TEXT,
     created TEXT    NOT NULL,
     PRIMARY KEY (user_id, start)
+);
+
+CREATE TABLE IF NOT EXISTS claude_usage (
+    day           TEXT    NOT NULL,
+    user_id       INTEGER NOT NULL,
+    input_tokens  INTEGER NOT NULL,
+    output_tokens INTEGER NOT NULL,
+    cost_usd      REAL    NOT NULL,
+    created       TEXT    NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS used_quotes (
@@ -359,3 +368,54 @@ def mark_quote_used(bucket: str, quote: str) -> None:
 def clear_used_quotes(bucket: str) -> None:
     with connect() as conn:
         conn.execute("DELETE FROM used_quotes WHERE bucket = ?", (bucket,))
+
+
+def counts_between(user_id: int, start: date, end: date) -> dict[date, int]:
+    """Подневные счётчики участника за отрезок [start, end], включая края."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT local_date, COUNT(*) AS c FROM video_notes"
+            " WHERE user_id = ? AND local_date BETWEEN ? AND ?"
+            " GROUP BY local_date",
+            (user_id, start.isoformat(), end.isoformat()),
+        ).fetchall()
+    return {date.fromisoformat(r["local_date"]): r["c"] for r in rows}
+
+
+def record_claude_usage(
+    day: date, user_id: int, input_tokens: int, output_tokens: int, cost_usd: float
+) -> None:
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO claude_usage"
+            " (day, user_id, input_tokens, output_tokens, cost_usd, created)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                day.isoformat(),
+                user_id,
+                input_tokens,
+                output_tokens,
+                cost_usd,
+                datetime.now(timezone.utc).isoformat(),
+            ),
+        )
+
+
+def claude_spent(day: date) -> float:
+    """Сколько $ ушло на Claude за день — по всему чату."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT COALESCE(SUM(cost_usd), 0) AS s FROM claude_usage WHERE day = ?",
+            (day.isoformat(),),
+        ).fetchone()
+        return row["s"]
+
+
+def claude_requests(day: date, user_id: int) -> int:
+    """Сколько вопросов человек задал Claude за день."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS c FROM claude_usage WHERE day = ? AND user_id = ?",
+            (day.isoformat(), user_id),
+        ).fetchone()
+        return row["c"]

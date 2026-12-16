@@ -122,3 +122,22 @@ def to_local_day(dt: datetime, tz: ZoneInfo | None = None) -> date:
 
 def current_local_day(tz: ZoneInfo | None = None) -> date:
     return to_local_day(datetime.now(timezone.utc), tz)
+
+
+# --- Claude в чате -----------------------------------------------------------
+# Бот отвечает через Claude API, когда его упоминают или отвечают на его
+# сообщение. Без ключа функция выключена целиком — CI и локальный запуск
+# работают как раньше.
+ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY") or None
+CLAUDE_MODEL = os.getenv("AI_MODEL", "claude-sonnet-5-5")
+CLAUDE_EFFORT = os.getenv("AI_EFFORT", "medium")
+# Цены модели, $ за миллион токенов. При смене модели — поменять и их,
+# иначе дневная планка в долларах будет считаться по чужому прайсу.
+CLAUDE_PRICE_IN = float(os.getenv("AI_PRICE_IN", "2"))
+CLAUDE_PRICE_OUT = float(os.getenv("AI_PRICE_OUT", "10"))
+# Две защиты от разных рисков: лимит на человека — от одного шутника,
+# планка в долларах — от всей компании сразу. Сутки — по TIMEZONE.
+CLAUDE_DAILY_USD = float(os.getenv("AI_DAILY_USD", "3"))
+CLAUDE_USER_DAILY = int(os.getenv("AI_USER_DAILY", "15"))
+# Сколько последних сообщений чата видит Claude. Хранятся только в памяти.
+CLAUDE_CONTEXT_MESSAGES = int(os.getenv("AI_CONTEXT_MESSAGES", "30"))
