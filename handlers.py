@@ -46,24 +46,21 @@ async def on_video_note(update: Update, context: ContextTypes.DEFAULT_TYPE) -> N
     db.record_video_note(msg.message_id, user.id, sent_at, local_date)
 
 
-async def cmd_stats(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-    msg = update.effective_message
-    if msg is None or msg.chat_id != CHAT_ID:
-        return
-
-    user = msg.from_user
-    today = current_local_day(timezones.timezone_for(user.id))
+def build_stats_text(user_id: int, name: str) -> str:
+    """Личная статистика. Вынесена из хендлера: тот же текст отдаёт
+    инструмент Claude, поэтому цифры в чате не могут разойтись."""
+    today = current_local_day(timezones.timezone_for(user_id))
     # Стрик считается по закрытым дням, сегодняшний ещё идёт — поэтому
     # состояние берём на вчера, а текущий день показываем отдельно.
-    st = streak_rules.state_for(user.id, today - timedelta(days=1))
-    today_count = db.count_for_day(user.id, today)
+    st = streak_rules.state_for(user_id, today - timedelta(days=1))
+    today_count = db.count_for_day(user_id, today)
 
     medals = " · ".join(str(m) for m in st.medals) if st.medals else "пока нет"
     amnesty = "свободен ✅" if st.amnesty_free(today) else "использован ❌"
 
-    pause_row = _active_pause(user.id, today)
+    pause_row = _active_pause(user_id, today)
     lines = [
-        f"{_display_name(user)}",
+        f"{name}",
         f"сегодня: {today_count}/{DAILY_GOAL}",
         "",
         f"🔥 стрик: {st.current} (рекорд {st.best})",
@@ -75,7 +72,7 @@ async def cmd_stats(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         f"• дней с нормой: {st.passed_days}",
         f"• активных дней: {st.active_days}",
         f"• кружков за сезон: {st.season_kruzhki}",
-        f"• кружков за всё время: {db.total_for_user(user.id)}",
+        f"• кружков за всё время: {db.total_for_user(user_id)}",
         "",
         f"🧊 отдых: {st.rest_days(today)} дн. доступно",
         f"• накоплено заморозок: {st.freeze_banked} "
@@ -88,14 +85,19 @@ async def cmd_stats(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             "",
             f"🤕 на паузе до {until.strftime('%d.%m.%Y')} — серия заморожена",
         ]
-    await msg.reply_text("\n".join(lines))
+    return "\n".join(lines)
 
 
-async def cmd_top(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def cmd_stats(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     msg = update.effective_message
     if msg is None or msg.chat_id != CHAT_ID:
         return
+    user = msg.from_user
+    await msg.reply_text(build_stats_text(user.id, _display_name(user)))
 
+
+def build_top_text() -> str:
+    """Таблица /top. Вынесена из хендлера по той же причине, что и /stats."""
     today = current_local_day()
     states = streak_rules.recompute_all(today - timedelta(days=1), persist=False)
 
@@ -122,7 +124,14 @@ async def cmd_top(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
             f"• {name} — {st.current} 🔥{medals} "
             f"(рекорд {st.best}, всего {total})"
         )
-    await msg.reply_text("\n".join(lines) if len(lines) > 1 else "пока пусто")
+    return "\n".join(lines) if len(lines) > 1 else "пока пусто"
+
+
+async def cmd_top(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    msg = update.effective_message
+    if msg is None or msg.chat_id != CHAT_ID:
+        return
+    await msg.reply_text(build_top_text())
 
 
 def build_rules_text() -> str:
