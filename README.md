@@ -1,17 +1,21 @@
 # TG push-ups bot
 
+**English** · [Русский](README.ru.md)
+
 [![CI](https://github.com/Dafuqhappen/tg-pushups-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/Dafuqhappen/tg-pushups-bot/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.11%2B-blue)
 ![python-telegram-bot](https://img.shields.io/badge/python--telegram--bot-22.x-26A5E4)
 ![SQLite](https://img.shields.io/badge/storage-SQLite-003B57)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-Telegram-бот для чата с ежедневным фитнес-челленджем. Участники присылают в чат
-видео-кружки (video notes) с подходами — подтягивания, отжимания, приседания,
-планка. Бот считает их, ведёт стрики, каждое утро публикует сводку за прошедший
-день и в течение дня подкидывает цитаты-пинки.
+A Telegram bot for a chat with a daily fitness challenge. Members post video
+notes (round videos) with their sets: pull-ups, push-ups, squats, planks. The
+bot counts them, tracks streaks, posts a summary of the previous day every
+morning, and sends motivational quotes during the day.
 
-Работает в проде с апреля 2026 в чате на ~15 человек.
+Running in production since April 2026 in a chat of about 15 people.
+
+Sample morning summary (the bot talks to the chat in Russian):
 
 ```
 📅 итоги 15.09.2026
@@ -39,298 +43,301 @@ Telegram-бот для чата с ежедневным фитнес-челле�
 правила — /rules · своя статистика — /stats
 ```
 
-## Возможности
+## Features
 
-- **Автоподсчёт.** Слушает `video_note` в заданном чате, пишет каждый в SQLite.
-  Пересланные кружки тоже считаются.
-- **Логический день вместо календарного.** День идёт от `DAY_CUTOFF_HOUR` до
-  того же часа следующих суток. Иначе норма, добитая в час ночи, попадала бы в
-  «завтра» и рвала стрик — см. [Логический день](#логический-день).
-- **Стрики с амнистией и заморозками.** Один пропуск в месяц прощается
-  бесплатно, дальше тратятся дни отдыха, заработанные длинной серией —
-  см. [Правила стрика](#правила-стрика).
-- **Медали за вехи.** 30 / 50 / 100 / 200 / 365 дней подряд дают постоянный
-  знак. Он считается от рекорда, поэтому отдых его не отнимает — это прямой
-  ответ на выгорание: человек с длинной серией может отдохнуть, не теряя
-  признание.
-- **Отдельный счётчик активности.** Дни подряд хотя бы с одним кружком,
-  независимо от нормы. Нужен, чтобы усилия тех, кто ходит каждый день, но не
-  добирает до нормы, не отображались как ноль.
-- **Три рассылки в день:** сводка в `SUMMARY_HOUR` (09:00) + цитаты в 15:00 и
-  21:00. Цитаты не повторяются, пока не отыграет весь пул из 200 штук;
-  использованные хранятся в БД, так что цикл переживает рестарты.
-- **Тихий режим.** Участник может попросить не показывать его в публичных
-  подсчётах — `EXCLUDED_USER_IDS` убирает его из сводки и `/top`, при этом
-  кружки продолжают писаться, а личный `/stats` работает.
-- **Устойчивость к сети.** Плановые отправки ретраятся с экспоненциальным
-  бэкоффом (до 30 попыток, потолок 60 с между ними) — см.
-  [Живучесть](#живучесть-в-недружелюбной-сети).
-- **Claude в чате.** Упомяни бота или ответь на его сообщение — ответит
-  Claude (Sonnet 5.5). Говорить можно о чём угодно, а цифры про кружки он
-  берёт из тех же функций, что `/top` и `/stats`, поэтому не может
-  разойтись с командами. Инструменты только читают. Контекст — последние
-  сообщения чата, хранятся только в памяти. Лимиты на человека и дневной
-  потолок в долларах на весь чат; расход пишется в таблицу `claude_usage`.
-  Без `ANTHROPIC_API_KEY` функция выключена.
+- **Automatic counting.** Listens for `video_note` messages in the configured
+  chat and writes each one to SQLite. Forwarded video notes count too.
+- **Logical day instead of calendar day.** A day runs from `DAY_CUTOFF_HOUR` to
+  the same hour the next day. Otherwise a goal finished at 1 a.m. would land in
+  "tomorrow" and break the streak. See [Logical day](#logical-day).
+- **Streaks with amnesty and freezes.** One miss per month is forgiven for
+  free. After that, rest days earned by a long streak are spent. See
+  [Streak rules](#streak-rules).
+- **Milestone medals.** 30 / 50 / 100 / 200 / 365 days in a row give a
+  permanent badge. It is computed from the best streak, so resting does not
+  take it away. This is a direct answer to burnout: someone with a long streak
+  can rest without losing recognition.
+- **Separate activity counter.** Days in a row with at least one video note,
+  regardless of the daily goal. It exists so that the effort of people who
+  show up every day but fall short of the goal is not displayed as zero.
+- **Three posts a day:** the summary at `SUMMARY_HOUR` (09:00) plus quotes at
+  15:00 and 21:00. Quotes do not repeat until the whole pool of 200 has been
+  used. Used quotes are stored in the DB, so the cycle survives restarts.
+- **Quiet mode.** A member can ask not to be shown in public stats.
+  `EXCLUDED_USER_IDS` removes them from the summary and `/top`. Their video
+  notes are still recorded and their personal `/stats` still works.
+- **Network resilience.** Scheduled sends are retried with exponential backoff
+  (up to 30 attempts, 60 s cap between them). See
+  [Resilience on an unfriendly network](#resilience-on-an-unfriendly-network).
+- **Claude in the chat.** Mention the bot or reply to one of its messages and
+  Claude (Sonnet 5.5) answers. You can talk about anything. Numbers about
+  video notes come from the same functions as `/top` and `/stats`, so Claude
+  cannot disagree with the commands. The tools are read-only. Context is the
+  latest chat messages, kept in memory only. There are per-person limits and a
+  daily dollar cap for the whole chat. Usage is written to the `claude_usage`
+  table. Without `ANTHROPIC_API_KEY` the feature is off.
 
-## Стек
+## Stack
 
 | | |
 |---|---|
-| Язык | Python 3.11+ (в проде 3.14) |
-| Telegram | `python-telegram-bot[job-queue]` 22.x — long polling + APScheduler |
-| Хранилище | SQLite через `sqlite3` из стандартной библиотеки |
-| Импорт истории | `Telethon` — разовый бэкфилл под user-аккаунтом |
-| Деплой | systemd user-unit на VPS, без root |
+| Language | Python 3.11+ (3.14 in production) |
+| Telegram | `python-telegram-bot[job-queue]` 22.x, long polling + APScheduler |
+| Storage | SQLite via the standard library `sqlite3` |
+| History import | `Telethon`, a one-off backfill under a user account |
+| Deploy | systemd user unit on a VPS, no root |
 
-Внешних сервисов, брокеров и ORM нет — бот держится на одном процессе и одном
-файле БД.
+There are no external services, brokers or ORMs. The bot runs as one process
+with one DB file.
 
-## Быстрый старт
+## Quick start
 
 ```bash
 git clone https://github.com/Dafuqhappen/tg-pushups-bot.git
 cd tg-pushups-bot
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-cp .env.example .env      # заполнить BOT_TOKEN и CHAT_ID
+cp .env.example .env      # fill in BOT_TOKEN and CHAT_ID
 .venv/bin/python bot.py
 ```
 
-Что нужно со стороны Telegram:
+What you need on the Telegram side:
 
-1. Создать бота у [@BotFather](https://t.me/BotFather), забрать токен.
-2. Выключить privacy mode: `/setprivacy` → `Disable`. Без этого бот не видит
-   обычные сообщения в группе.
-3. Добавить бота в чат, написать туда что-нибудь и взять `chat.id` из
-   `https://api.telegram.org/bot<TOKEN>/getUpdates` — у супергрупп он выглядит
-   как `-100…`.
+1. Create a bot with [@BotFather](https://t.me/BotFather) and get the token.
+2. Turn off privacy mode: `/setprivacy` → `Disable`. Without this the bot
+   cannot see regular messages in a group.
+3. Add the bot to the chat, write something there, and take `chat.id` from
+   `https://api.telegram.org/bot<TOKEN>/getUpdates`. For supergroups it looks
+   like `-100…`.
 
-## Конфигурация
+## Configuration
 
-Всё через `.env` (см. `.env.example`).
+Everything is set through `.env` (see `.env.example`).
 
-| Ключ | Дефолт | Описание |
+| Key | Default | Description |
 |------|--------|----------|
-| `BOT_TOKEN` | — **обязателен** | Токен от @BotFather |
-| `CHAT_ID` | — **обязателен** | ID чата, вида `-100…` |
-| `TIMEZONE` | `Europe/Moscow` | Пояс для расписаний и границ дня |
-| `DAILY_GOAL` | `4` | Сколько кружков = норма за день |
-| `DAY_CUTOFF_HOUR` | `5` | Час, в который кончается логический день |
-| `SUMMARY_HOUR` | `9` | Час публикации сводки |
-| `SEASON_START` | `2026-06-01` | С какой даты считаются стрики |
-| `FREEZE_EVERY` | `30` | Дней подряд за один заработанный день отдыха |
-| `MILESTONES` | `30,50,100,150,200,365` | Вехи, за которые выдаются медали |
-| `STREAK_GIFT_DATE` | пусто | Дата разового подарка: стрик поднимается до рекорда |
-| `FREEZE_GIFT_DATE` / `FREEZE_GIFT_AMOUNT` | пусто | Разовая выдача заморозок всем участникам в указанный день |
-| `EXCLUDED_USER_IDS` | пусто | ID через запятую — «тихий режим» |
-| `DB_PATH` | `data/pushups.db` | Путь к файлу SQLite |
-| `TG_PROXY_URL` | пусто | Прокси до Telegram, если провайдер его режет |
-| `TG_API_ID` / `TG_API_HASH` / `TG_PHONE` | пусто | Нужны только для бэкфилла |
-| `BACKFILL_SINCE` | `2026-04-01` | С какой даты тянуть историю |
-| `ANTHROPIC_API_KEY` | пусто | Ключ Claude API. Без него бот не отвечает на упоминания |
-| `AI_MODEL` / `AI_EFFORT` | `claude-sonnet-5-5` / `medium` | Модель и глубина размышлений |
-| `AI_PRICE_IN` / `AI_PRICE_OUT` | `2` / `10` | Цены модели, $ за миллион токенов — по ним считается потолок |
-| `AI_DAILY_USD` | `3` | Потолок трат на Claude в сутки на весь чат |
-| `AI_USER_DAILY` | `15` | Вопросов Claude в сутки на человека |
-| `AI_CONTEXT_MESSAGES` | `30` | Сколько последних сообщений чата видит Claude |
+| `BOT_TOKEN` | none, **required** | Token from @BotFather |
+| `CHAT_ID` | none, **required** | Chat ID, like `-100…` |
+| `TIMEZONE` | `Europe/Moscow` | Time zone for schedules and day boundaries |
+| `DAILY_GOAL` | `4` | How many video notes make the daily goal |
+| `DAY_CUTOFF_HOUR` | `5` | Hour at which the logical day ends |
+| `SUMMARY_HOUR` | `9` | Hour the summary is posted |
+| `SEASON_START` | `2026-06-01` | Date from which streaks are counted |
+| `FREEZE_EVERY` | `30` | Days in a row needed to earn one rest day |
+| `MILESTONES` | `30,50,100,150,200,365` | Milestones that award medals |
+| `STREAK_GIFT_DATE` | empty | Date of the one-time gift: streaks are raised to the best streak |
+| `FREEZE_GIFT_DATE` / `FREEZE_GIFT_AMOUNT` | empty | One-time grant of freezes to all members on the given day |
+| `EXCLUDED_USER_IDS` | empty | Comma-separated IDs for quiet mode |
+| `DB_PATH` | `data/pushups.db` | Path to the SQLite file |
+| `TG_PROXY_URL` | empty | Proxy to Telegram, if the provider blocks it |
+| `TG_API_ID` / `TG_API_HASH` / `TG_PHONE` | empty | Needed only for the backfill |
+| `BACKFILL_SINCE` | `2026-04-01` | Date from which to pull history |
+| `ANTHROPIC_API_KEY` | empty | Claude API key. Without it the bot does not answer mentions |
+| `AI_MODEL` / `AI_EFFORT` | `claude-sonnet-5-5` / `medium` | Model and reasoning effort |
+| `AI_PRICE_IN` / `AI_PRICE_OUT` | `2` / `10` | Model prices, $ per million tokens. The cap is computed from them |
+| `AI_DAILY_USD` | `3` | Daily Claude spending cap for the whole chat |
+| `AI_USER_DAILY` | `15` | Claude questions per person per day |
+| `AI_CONTEXT_MESSAGES` | `30` | How many recent chat messages Claude sees |
 
-Секретов в репозитории нет: `.env`, `*.session` и `*.db` в `.gitignore` и
-никогда не попадали в историю коммитов.
+There are no secrets in the repository: `.env`, `*.session` and `*.db` are in
+`.gitignore` and have never been in the commit history.
 
-## Команды в чате
+## Chat commands
 
-| Команда | Что делает |
+| Command | What it does |
 |---|---|
-| `/stats` | Своя статистика: сегодня, стрик и рекорд, медали, активность, счётчики за сезон, сколько дней отдыха доступно |
-| `/top` | Таблица участников по стрикам с медалями |
-| `/rules` | Действующие правила. Текст собирается из тех же констант, по которым живёт бот, поэтому не может разойтись с поведением |
-| `/pause` | Пауза серии на время болезни. `/pause 14 причина` — уйти, `/pause` — остаток бюджета, `/pause stop` — вернуться раньше. Дату начала (`04.11.2026`) можно указать в любой позиции |
-| `/timezone` | Показать или сменить свой часовой пояс. Принимает город (`Нячанг`) или IANA-имя; вторым аргументом — дата в формате `12.10.2026`, с которой пояс действует |
+| `/stats` | Personal stats: today, streak and best streak, medals, activity, season counters, how many rest days are available |
+| `/top` | Table of members by streak, with medals |
+| `/rules` | The current rules. The text is built from the same constants the bot runs on, so it cannot disagree with the behavior |
+| `/pause` | Pause the streak during illness. `/pause 14 reason` to go on pause, `/pause` for the remaining budget, `/pause stop` to return early. A start date (`04.11.2026`) can go in any position |
+| `/timezone` | Show or change your time zone. Takes a city (`Нячанг`) or an IANA name. An optional second argument is the date, in the format `12.10.2026`, from which the zone applies |
 
-## Как это устроено
+## How it works
 
-### Логический день
+### Logical day
 
-Наивный подход — считать кружки по календарной дате — ломается на живых людях:
-кто-то добивает норму в 00:30, кто-то тренируется в 07:00 перед работой. И то,
-и другое человек считает «сегодняшней» тренировкой, а `date()` — нет.
+The naive approach, counting video notes by calendar date, breaks on real
+people. One person finishes the goal at 00:30, another trains at 07:00 before
+work. Both consider that "today's" workout, and `date()` does not.
 
-Поэтому день сдвинут: всё, что отправлено до `DAY_CUTOFF_HOUR`, относится к
-предыдущему дню.
+So the day is shifted: everything sent before `DAY_CUTOFF_HOUR` belongs to the
+previous day.
 
 ```python
 def to_local_day(dt: datetime) -> date:
     return (dt.astimezone(TIMEZONE) - timedelta(hours=DAY_CUTOFF_HOUR)).date()
 ```
 
-Значение подбиралось по жалобам из чата: начинали с `9` (ломало тех, кто
-тренируется утром до работы), пробовали `3` (ломало тех, кто добивает норму
-ночью), остановились на `6` — оно закрывает оба сценария.
+The value was tuned by complaints from the chat. We started with `9` (it broke
+things for people who train in the morning before work), tried `3` (it broke
+things for people who finish the goal at night), and settled on `6`, which
+covers both cases.
 
-`SUMMARY_HOUR` намеренно отделён от `DAY_CUTOFF_HOUR`: день закрывается рано,
-а сводка выходит в 09:00, когда её кто-то прочитает.
+`SUMMARY_HOUR` is deliberately separate from `DAY_CUTOFF_HOUR`: the day closes
+early, and the summary comes out at 09:00, when someone will actually read it.
 
-### Персональные часовые пояса
+### Personal time zones
 
-Граница суток считается **в поясе автора кружка**. Без этого один и тот же
-момент времени означает разное для разных участников: для москвича 02:00 — ещё
-глубокая ночь вчерашнего дня, а для того, кто во Вьетнаме, это 06:00 утра
-сегодняшнего. Любой единый cutoff неизбежно обманывает одну из сторон.
+The day boundary is computed **in the time zone of the video note's author**.
+Without this, the same moment means different things to different members. For
+someone in Moscow, 02:00 is deep night of yesterday. For someone in Vietnam,
+it is 06:00 in the morning of today. Any single cutoff cheats one side.
 
-Telegram часовой пояс не отдаёт — в объекте `User` его просто нет, а
-`language_code` бесполезен (`ru` одинаков у Москвы и Владивостока). Поэтому
-участник сообщает пояс сам командой `/timezone`.
+Telegram does not provide a time zone: the `User` object simply has no such
+field, and `language_code` is useless (`ru` is the same for Moscow and
+Vladivostok). So members set their zone themselves with `/timezone`.
 
-Хранится не одно значение на человека, а **периоды** — «с такой-то даты такой-то
-пояс». Люди переезжают, и кружок июля надо считать по тому поясу, в котором
-человек тогда был. Без этого смена пояса переписывает прошлое: проверка на
-реальных данных показала, что ретроактивный перевод в другой пояс обрушил бы
-стодневный стрик до семи, потому что человек раньше останавливался на 4/4,
-ориентируясь на показания бота по старому правилу.
+The bot stores not one value per person but **periods**: "from this date, this
+zone". People move, and a video note from July must be counted in the zone the
+person was in then. Without this, changing the zone rewrites the past. A check
+on real data showed that moving someone to another zone retroactively would
+have dropped a hundred-day streak to seven, because that person used to stop
+at 4/4 following the bot's readings under the old rule.
 
-`/timezone` сразу пересчитывает уже сохранённые кружки этого участника:
-`local_date` проставляется один раз при записи, поэтому иначе смена пояса
-подействовала бы только на будущее.
+`/timezone` immediately recalculates the member's already saved video notes.
+`local_date` is set once, at write time, so otherwise a zone change would only
+affect the future.
 
-### Правила стрика
+### Streak rules
 
-Считаются с `SEASON_START`. Сезон каждого участника начинается с его
-**первого дня с выполненной нормой** — простои до этого игнорируются, иначе
-человек, присоединившийся к челленджу 10-го числа, стартовал бы с уже
-потраченной амнистией.
+Counted from `SEASON_START`. Each member's season starts on their **first day
+with the goal met**. Idle time before that is ignored. Otherwise someone who
+joined the challenge on the 10th would start with the amnesty already spent.
 
-Выполненный день наращивает стрик. Пропуск списывает ресурсы по порядку:
+A completed day grows the streak. A miss spends resources in order:
 
-1. **Бесплатный месячный пропуск** — один на календарный месяц.
-2. **Накопленный день заморозки** — по одному за каждые `FREEZE_EVERY` дней
-   подряд, копятся и не сгорают.
-3. Если ничего не осталось — стрик обнуляется.
+1. **Free monthly miss.** One per calendar month.
+2. **Accumulated freeze day.** One for every `FREEZE_EVERY` days in a row. They
+   accumulate and do not expire.
+3. If nothing is left, the streak resets to zero.
 
-Пока стрика нет, пропуски не тратят ничего: защищать нечего. Без этой
-оговорки простой в начале месяца сжигал амнистию ещё до того, как человек
-возвращался к тренировкам, и она не срабатывала там, где была нужна.
+While there is no streak, misses spend nothing: there is nothing to protect.
+Without this rule, idle time at the start of a month burned the amnesty before
+the person came back to training, and it did not work where it was needed.
 
-`best_streak` и `best_activity_streak` — рекорды за всё время, только растут.
-Медали выводятся из рекорда, поэтому остаются навсегда.
+`best_streak` and `best_activity_streak` are all-time records and only grow.
+Medals are derived from the best streak, so they stay forever.
 
-Отдельно считается **стрик активности**: дни подряд, в которые был хотя бы
-один кружок. Он живёт своей жизнью и не зависит от нормы.
+A separate **activity streak** is counted too: days in a row with at least one
+video note. It lives its own life and does not depend on the goal.
 
-### Разовый подарок сезона
+### One-time season gift
 
-`STREAK_GIFT_DATE` задаёт день, в который стрик каждого участника
-поднимается до его личного рекорда, день засчитывается выполненным, а
-месячный пропуск обновляется. Дальше всё работает как обычно: цифру надо
-продлевать.
+`STREAK_GIFT_DATE` sets the day on which every member's streak is raised to
+their personal best, the day is counted as completed, and the monthly miss is
+refreshed. After that everything works as usual: the number has to be extended.
 
-Обновление амнистии здесь не косметика. У большинства участников месячный
-пропуск к моменту подарка уже потрачен, и без сброса подаренный стрик сгорал
-бы на первом же пропуске — то есть подарок работал бы ровно наоборот.
+Refreshing the amnesty is not cosmetic. By the time of the gift, most members
+have already spent their monthly miss. Without the reset, the gifted streak
+would burn at the first miss, so the gift would work exactly backwards.
 
-Веха в этот день намеренно не объявляется: цифра получена, а не набрана.
+No milestone is announced on that day on purpose: the number was received, not
+earned.
 
-Подарок реализован как правило, а не разовый `UPDATE`: состояние
-пересобирается реплеем, поэтому правка прямо в таблице была бы затёрта
-следующим же пересчётом.
+The gift is implemented as a rule, not a one-off `UPDATE`. State is rebuilt by
+replay, so an edit made directly in the table would be overwritten by the next
+recount.
 
-### Реплей вместо инкремента
+### Replay instead of increment
 
-Состояние не накапливается по дню за раз — оно **каждый раз пересобирается
-из `video_notes`** чистой функцией `streak_rules.replay`. Таблица `streaks` —
-кэш для быстрых чтений, источник правды всегда `video_notes`.
+State is not accumulated one day at a time. It is **rebuilt from `video_notes`
+every time** by the pure function `streak_rules.replay`. The `streaks` table is
+a cache for fast reads. The source of truth is always `video_notes`.
 
-Так сделано после того, как инкрементальный вариант дважды разошёлся сам с
-собой: живая ежедневная джоба и офлайновый пересчёт содержали одну и ту же
-логику дважды, и правка в одном месте не доезжала до другого. Сейчас это
-физически один код. Побочный плюс: если бот пропустил день или неделю,
-следующий запуск восстанавливает состояние сам.
+This was done after the incremental version diverged from itself twice. The
+live daily job and the offline recount contained the same logic twice, and a
+fix in one place did not reach the other. Now it is physically the same code.
+A side benefit: if the bot misses a day or a week, the next run restores the
+state on its own.
 
-Стоимость — около 1700 операций в памяти на прогон при 16 участниках и сезоне
-в сто дней, то есть единицы миллисекунд.
+The cost is about 1700 in-memory operations per run with 16 members and a
+hundred-day season, which is a few milliseconds.
 
-Правила и персональные пояса покрыты тестами без зависимостей (обычные
-`assert`-ы), CI гоняет их и `ruff` на каждый push:
+The rules and personal zones are covered by dependency-free tests (plain
+`assert`s). CI runs them and `ruff` on every push:
 
 ```bash
 .venv/bin/python -m tests.test_streak_rules
 .venv/bin/python -m tests.test_timezones
 ```
 
-### Живучесть в недружелюбной сети
+### Resilience on an unfriendly network
 
-Изначально бот жил на VPS в РФ, где провайдер окнами по 10–40 минут резал TLS до
-`api.telegram.org`. Диагностика оказалась неочевидной: уже установленное
-long-poll соединение продолжало работать, поэтому бот **принимал** кружки и
-выглядел живым — а плановые `send_message`, которым нужен свежий TCP, молча
-умирали по таймауту, и сводки терялись.
+The bot originally lived on a VPS in Russia, where the provider cut TLS to
+`api.telegram.org` in windows of 10 to 40 minutes. The diagnosis was not
+obvious. An already established long-poll connection kept working, so the bot
+**received** video notes and looked alive. But scheduled `send_message` calls,
+which need a fresh TCP connection, silently died on timeout, and summaries
+were lost.
 
-Что из этого осталось в коде:
+What remains in the code:
 
-- `_send_with_retry` — экспоненциальный бэкофф с потолком 60 с, до 30 попыток
-  (~36 минут терпения). Ретраится только на `TimedOut` / `NetworkError`.
-- Увеличенные таймауты `HTTPXRequest`; для long-poll отдельный инстанс с бо́льшим
-  `read_timeout`, чем интервал опроса.
-- Опциональный `TG_PROXY_URL`.
-- `scripts/send_missed_summary.py` — досылка сводки, если плановая всё-таки не ушла.
+- `_send_with_retry`: exponential backoff capped at 60 s, up to 30 attempts
+  (about 36 minutes of patience). It retries only on `TimedOut` /
+  `NetworkError`.
+- Increased `HTTPXRequest` timeouts. Long polling gets a separate instance with
+  a `read_timeout` larger than the polling interval.
+- Optional `TG_PROXY_URL`.
+- `scripts/send_missed_summary.py`: resend a summary if the scheduled one still
+  did not go out.
 
-Радикально проблему решил переезд на VPS за пределами РФ; механизмы выше
-оставлены как страховка. Увеличивать `connect_timeout` смысла не было — во время
-блокировки SYN-пакеты дропаются, и ожидание дольше просто делает каждую неудачу
-медленнее.
+What really solved the problem was moving to a VPS outside Russia. The
+mechanisms above stay as insurance. Raising `connect_timeout` made no sense:
+during a block, SYN packets are dropped, and waiting longer only makes each
+failure slower.
 
-### Импорт истории
+### History import
 
-Bot API не отдаёт сообщения, отправленные до того, как бота добавили в чат.
-`scripts/backfill.py` дотягивает их через Telethon под user-аккаунтом.
-
-```bash
-.venv/bin/python -m scripts.backfill         # при первом запуске спросит код из Telegram
-.venv/bin/python -m scripts.recount_streaks  # пересчитать стрики по добавленным данным
-```
-
-> **Нюанс.** Telethon под user-аккаунтом возвращает `first_name` с точки зрения
-> вызывающего — то есть **имена из твоей адресной книги**, а не те, что люди
-> поставили себе сами. Поэтому `scripts/backfill.py` вызывает
-> `db.upsert_user(..., update_first_name=False)` и не перезатирает имена уже
-> известных участников.
-
-## Структура
-
-```
-bot.py               точка входа: хендлеры + три ежедневные джобы
-handlers.py          обработка video_note, команды /stats, /top, /rules, /timezone
-claude_chat.py       Claude в чате: инструменты, лимиты, ответ на упоминание
-scheduler.py         сборка сводки + отправка с ретраями
-db.py                SQLite: users, video_notes, streaks, used_quotes, пояса
-config.py            чтение .env, логический день
-streak_rules.py      правила стриков: чистый реплей без обращений к БД
-timezones.py         персональные пояса участников, хранятся периодами
-quotes.py            пул цитат + выбор без повторов
-tests/               тесты правил стрика и поясов
-scripts/             служебные скрипты, запускаются руками из корня репо
-```
-
-Служебные скрипты (`.venv/bin/python -m scripts.<имя>`, не часть бота):
-
-```
-backfill             разовый импорт истории через Telethon
-preview_summary      показать, как выглядела бы сводка за день, ничего не отправляя
-recount_streaks      пересчитать стрики с нуля по данным в БД
-migrate_cutoff       пересчитать local_date после смены DAY_CUTOFF_HOUR
-send_missed_summary  дослать сводку, если плановая не ушла
-inspect_streak       диагностика: юзеры, стрики, кружки за последние дни
-june_counts          диагностика: подневная разбивка по участнику за месяц
-april_finale         итоги месяца с рейтингом и «интересными фактами»
-announce_gift        разовое объявление подарка сезона в чат
-```
-
-## Деплой
-
-Бот работает под обычным пользователем, без root — systemd user-unit.
+The Bot API does not return messages sent before the bot was added to the chat.
+`scripts/backfill.py` pulls them in through Telethon under a user account.
 
 ```bash
-loginctl enable-linger $USER   # чтобы юнит пережил logout и reboot
+.venv/bin/python -m scripts.backfill         # asks for a Telegram login code on first run
+.venv/bin/python -m scripts.recount_streaks  # recount streaks with the imported data
+```
+
+> **Gotcha.** Telethon under a user account returns `first_name` from the
+> caller's point of view, which means **names from your address book**, not the
+> names people set for themselves. So `scripts/backfill.py` calls
+> `db.upsert_user(..., update_first_name=False)` and does not overwrite the
+> names of members already known.
+
+## Structure
+
+```
+bot.py               entry point: handlers + three daily jobs
+handlers.py          video_note handling, /stats, /top, /rules, /timezone commands
+claude_chat.py       Claude in the chat: tools, limits, reply on mention
+scheduler.py         builds the summary + sends with retries
+db.py                SQLite: users, video_notes, streaks, used_quotes, time zones
+config.py            reads .env, logical day
+streak_rules.py      streak rules: pure replay, no DB access
+timezones.py         per-member time zones, stored as periods
+quotes.py            quote pool + picking without repeats
+tests/               tests for streak rules and time zones
+scripts/             maintenance scripts, run by hand from the repo root
+```
+
+Utility scripts (`.venv/bin/python -m scripts.<name>`, not part of the bot):
+
+```
+backfill             one-off history import via Telethon
+preview_summary      preview a day's summary without sending anything
+recount_streaks      recount streaks from scratch from the DB
+migrate_cutoff       recompute local_date after changing DAY_CUTOFF_HOUR
+send_missed_summary  send the summary if the scheduled one failed
+inspect_streak       diagnostics: users, streaks, recent video notes
+june_counts          diagnostics: daily breakdown per member for a month
+april_finale         month recap with a ranking and "fun facts"
+announce_gift        one-off season gift announcement to the chat
+```
+
+## Deploy
+
+The bot runs as a regular user, without root, as a systemd user unit.
+
+```bash
+loginctl enable-linger $USER   # so the unit survives logout and reboot
 mkdir -p ~/.config/systemd/user
 ```
 
@@ -366,8 +373,8 @@ systemctl --user enable --now pushups-bot
 journalctl --user -u pushups-bot -f
 ```
 
-Потребление в проде — около 35 МБ RAM, так что хватает самого дешёвого VPS.
+Production use is about 35 MB of RAM, so the cheapest VPS is enough.
 
-## Лицензия
+## License
 
-MIT — см. [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
